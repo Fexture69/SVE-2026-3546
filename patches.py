@@ -110,9 +110,24 @@ def call(data, at):
     return at + (value << 2)
 
 
+PACIBSP = 0xD503237F
+
+
+def entry(data, target):
+    """Function entries may start with PACIBSP one instruction before the frame."""
+    if target >= 4 and u32(data, target - 4) == PACIBSP:
+        return target - 4
+    return target
+
+
+def call_hits(data, at, target):
+    value = call(data, at)
+    return value is not None and value in (target, entry(data, target))
+
+
 def callers(data, target, start=0, end=None):
     end = len(data) if end is None else min(end, len(data))
-    return [at for at in range(start, end - 3, 4) if call(data, at) == target]
+    return [at for at in range(start, end - 3, 4) if call_hits(data, at, target)]
 
 
 def movz(insn):
@@ -130,7 +145,7 @@ def download(data, at, display):
     word = u32(data, at)
     if word == NOP:
         done = True
-    elif call(data, at) == display:
+    elif call_hits(data, at, display):
         done = False
     else:
         return None

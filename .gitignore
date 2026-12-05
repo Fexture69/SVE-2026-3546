@@ -9,3 +9,35 @@
 /loader.elf
 /loader/bundle.bin
 /loader/bundle_expected.h
+
+# s5e9945 stock-firmware and analysis artifacts (large, reproducible)
+/lk_stock.bin
+/sboot_full.bin
+/el3_mon.bin
+/images_signed/
+/_hk/
+/BL_*/
+/SAMFW.COM_*/
+/BL_s5e9945_CUSTOM.tar.md5
+/device_RESIGNED.pit
+/_synthetic_RESIGNED.pit
+
+# scratch dumps
+/debug_*.txt
+/check.json
+/check.err
+/bits.txt
+/bl_inventory.txt
+/find_starts.txt
+/landmarks.txt
+/map_parts.txt
+/parts.txt
+/parts_verify.txt
+/probe_footer.txt
+/regions.txt
+/sboot_dump.txt
+/spkg.txt
+/strings.txt
+/images.txt
+/debug_*.py
+/_push_prep.sh
