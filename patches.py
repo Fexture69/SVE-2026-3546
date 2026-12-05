@@ -4,7 +4,6 @@ import struct
 OLD_TAG = b"Samsung Official"
 NEW_TAG = b" Rakesh Official"
 NOP = 0xD503201F
-PACIBSP = 0xD503237F
 RETURN_ZERO = bytes.fromhex("00 00 80 D2 C0 03 5F D6")
 # Return-zero stubs for functions that must not run in the custom-key
 # bootloader (site = string xref minus offset; verified pacibsp start).
@@ -124,19 +123,24 @@ def call(data, at):
     return at + (value << 2)
 
 
+PACIBSP = 0xD503237F
+
+
+def entry(data, target):
+    """Function entries may start with PACIBSP one instruction before the frame."""
+    if target >= 4 and u32(data, target - 4) == PACIBSP:
+        return target - 4
+    return target
+
+
+def call_hits(data, at, target):
+    value = call(data, at)
+    return value is not None and value in (target, entry(data, target))
+
+
 def callers(data, target, start=0, end=None):
     end = len(data) if end is None else min(end, len(data))
-    return [at for at in range(start, end - 3, 4) if calls(data, at, target)]
-
-
-def calls(data, at, target):
-    found = call(data, at)
-    if found == target:
-        return True
-    # A pointer-auth prologue (pacibsp) precedes the frame, so the real
-    # function entry sits four bytes before the frame that is_frame finds.
-    return (found is not None and found + 4 == target
-            and u32(data, found) == PACIBSP)
+    return [at for at in range(start, end - 3, 4) if call_hits(data, at, target)]
 
 
 def movz(insn):
@@ -154,7 +158,7 @@ def download(data, at, display):
     word = u32(data, at)
     if word == NOP:
         done = True
-    elif calls(data, at, display):
+    elif call_hits(data, at, display):
         done = False
     else:
         return None
@@ -165,7 +169,7 @@ def download(data, at, display):
         return None
     start = at - 0x1C
     if (u32(data, start) & 0xFFC003FF != 0xD10003FF
-            or u32(data, start + 4) & 0xFFC07FFF not in (0xA9807BFD, 0xA9007BFD)
+            or u32(data, start + 4) & 0xFFC07FFF != 0xA9007BFD
             or any(u32(data, start + pos) & 0xFFC003E0 != 0xA90003E0 for pos in (8, 12))
             or u32(data, start + 16) & 0xFFC003FF != 0x910003FD):
         return None
@@ -216,9 +220,9 @@ def stub_safety(data: bytearray) -> None:
 
 
 def patch_lk(data):
-    buffer = bytearray(data)
-    stub_safety(buffer)
-    out = buffer.replace(OLD_TAG, NEW_TAG)
+    out = bytearray(data)
+    stub_safety(out)
+    out = bytearray(out.replace(OLD_TAG, NEW_TAG))
     found = d2(out)
     if found is None:
         return bytes(out), None

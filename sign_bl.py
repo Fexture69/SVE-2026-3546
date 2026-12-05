@@ -77,7 +77,12 @@ def sign_pit(data: bytes, stock: dict[str, bytes], layout: Layout,
         if len(stock[image.name]) > found[0][2] * 0x1000:
             raise ValueError(f"{image.name} exceeds its PIT partition")
 
-    cs.verify_st2(data, ree, "ree", False, layout.signing_type)
+    # Accept a stock PIT, or one we already re-signed on a previous run, so the
+    # pipeline is idempotent and the offline synthetic PIT can be exercised.
+    try:
+        cs.verify_st2(data, ree, "ree", False, layout.signing_type)
+    except ValueError:
+        cs.verify_st2(data, keys.ree.public_key(), "ree", False, layout.signing_type)
     out = bytearray(data)
     cs.sign_st2(out, keys, "ree", False, rb, layout.signing_type)
     cs.verify_st2(out, keys.ree.public_key(), "ree", False, layout.signing_type)
